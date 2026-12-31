@@ -1,0 +1,17 @@
+name: Bot Antelo 24/7 Autonomous Scan
+
+on:
+  schedule:
+    # Ejecuta cada 15 minutos, 24/7
+    - cron: '*/15 * * * *'
+  workflow_dispatch: # Permite lanzarlo también manualmente desde la pestaña Actions de GitHub
+
+jobs:
+  run-bot-antelo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Bot Antelo Quantitative Cycle on Vercel
+        run: |
+          curl --fail-with-body -sS -X POST "${{ secrets.APP_URL }}/api/cron/bot-antelo" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json"
