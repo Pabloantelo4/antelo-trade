@@ -1,24 +1,42 @@
 import { NextResponse } from "next/server";
-import { fetchBotDashboardData } from "@/lib/botRepository";
-import { runBotAnteloCycle } from "@/lib/botAnteloEngine";
+import {
+  fetchArenaDashboardData,
+  runQuantitativeArenaCycle,
+} from "@/lib/quant/arenaEngine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/bot-antelo
- * Devuelve el estado actual de Bot Antelo, sus operaciones abiertas y bitácora bot_logs
- * para renderizar en tiempo real en la pestaña Liga Semanal.
+ * Devuelve clasificación real de arena_bots, snapshots de equity, posiciones y bitácora.
+ * Si falla Supabase devuelve estado de error honesto (500/503).
  */
 export async function GET() {
   try {
-    const payload = await fetchBotDashboardData();
-    return NextResponse.json(payload);
+    const payload = await fetchArenaDashboardData();
+    if (payload.storageMode !== "SUPABASE_CLOUD" || payload.supabaseError) {
+      return NextResponse.json(
+        {
+          ...payload,
+          ok: false,
+          error:
+            payload.supabaseError ||
+            "Conexión a Supabase no disponible en el servidor.",
+        },
+        { status: 503 }
+      );
+    }
+    return NextResponse.json({ ok: true, ...payload });
   } catch (error) {
+    console.error("[GET /api/bot-antelo Error]:", error);
     return NextResponse.json(
       {
-        error: "No se pudo obtener el estado de Bot Antelo.",
-        detail: error instanceof Error ? error.message : "Unknown error",
+        ok: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "No se pudo obtener el estado de la Arena Cuantitativa.",
       },
       { status: 500 }
     );
@@ -27,21 +45,23 @@ export async function GET() {
 
 /**
  * POST /api/bot-antelo
- * Disparador manual desde el botón "Forzar escaneo del Bot ahora" en Liga Semanal
- * para probar el motor en local o bajo demanda sin esperar los 15 minutos del cron.
+ * Disparador manual conectado al botón "Forzar escaneo ahora".
  */
 export async function POST() {
   try {
-    const summary = await runBotAnteloCycle();
+    const summary = await runQuantitativeArenaCycle();
     return NextResponse.json({ ok: true, ...summary });
   } catch (error) {
+    console.error("[POST /api/bot-antelo Error]:", error);
     return NextResponse.json(
       {
         ok: false,
-        error: "Error durante el escaneo manual de Bot Antelo.",
-        detail: error instanceof Error ? error.message : "Unknown error",
+        error:
+          error instanceof Error
+            ? error.message
+            : "Error ejecutando el escaneo de la Arena Cuantitativa.",
       },
-      { status: 500 }
+      { status: 503 }
     );
   }
 }
