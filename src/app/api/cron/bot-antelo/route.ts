@@ -26,16 +26,25 @@ export async function GET(request: Request) {
 
   try {
     const result = await runQuantitativeArenaCycle();
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({
+      ok: true,
+      timestamp: result.executedAt,
+      opened: result.openedCount,
+      closed: result.closedCount,
+      snapshots: result.snapshotsInserted,
+      errors: result.warnings.length,
+    });
   } catch (error) {
     console.error("[Cron /api/cron/bot-antelo Error]:", error);
     return NextResponse.json(
       {
         ok: false,
-        error:
+        timestamp: new Date().toISOString(),
+        error: (
           error instanceof Error
             ? error.message
-            : "Fallo ejecutando el ciclo de la Arena Cuantitativa.",
+            : "Fallo ejecutando el ciclo de la Arena Cuantitativa."
+        ).slice(0, 240),
       },
       { status: 503 }
     );
